@@ -1,10 +1,5 @@
-/**
- * @file Helper.h
- * @authors Giulio Romualdi <giulio.romualdi@iit.it>
- * @copyright 2019 iCub Facility - Istituto Italiano di Tecnologia
- *            Released under the terms of the LGPLv2.1 or later, see LGPL.TXT
- * @date 2019
- */
+// SPDX-FileCopyrightText: Fondazione Istituto Italiano di Tecnologia (IIT)
+// SPDX-License-Identifier: BSD-3-Clause
 
 #ifndef WALKING_CONTROLLERS_RETARGETING_HELPER_HELPER_H
 #define WALKING_CONTROLLERS_RETARGETING_HELPER_HELPER_H
@@ -14,9 +9,9 @@
 #include <vector>
 
 // iDyntree
-#include <iDynTree/Core/Rotation.h>
-#include <iDynTree/Core/Transform.h>
-#include <iDynTree/Core/VectorDynSize.h>
+#include <iDynTree/Rotation.h>
+#include <iDynTree/Transform.h>
+#include <iDynTree/VectorDynSize.h>
 
 // yarp
 #include <yarp/os/BufferedPort.h>
@@ -27,7 +22,7 @@
 #include <iCub/ctrl/minJerkCtrl.h>
 
 #include <WalkingControllers/KinDynWrapper/Wrapper.h>
-#include <WalkingControllers/YarpUtilities/HumanState.h>
+#include <trintrin/msgs/HumanState.h>
 
 namespace WalkingControllers
 {
@@ -66,11 +61,13 @@ private:
     template <typename T> struct KinematicState
     {
         Smoother smoother;
+        T initialState;
+        T rawPosition;
         T position;
         T velocity;
     };
 
-    struct HDERetargeting : public RetargetingElement<WalkingControllers::YarpUtilities::HumanState>
+    struct HDERetargeting : public RetargetingElement<trintrin::msgs::HumanState>
     {
         KinematicState<iDynTree::VectorDynSize> joints;
         KinematicState<double> com;
@@ -101,6 +98,11 @@ private:
     /** Factor required to scale the human CoM displacement to a desired robot CoM displacement */
     double m_comHeightScalingFactor;
 
+    /** Flag to check if we received the initial value for the CoM height. */
+    bool m_comOffsetSet{ false };
+
+    iDynTree::Vector2 m_comVariationRange; /**< Range of variation of the CoM height */
+
     /** Mapping between the retarget joints and the controlled. */
     std::unordered_map<std::string, int> m_retargetedJointsToControlJoints;
 
@@ -112,9 +114,15 @@ private:
     yarp::os::BufferedPort<yarp::sig::Vector> m_robotOrientationPort; /**< Average orientation of
                                                                          the robot.*/
 
-    Phase m_phase{Phase::Approaching};
+    Phase m_phase{Phase::Stance};
     double m_startingApproachingPhaseTime; /**< Initial time of the approaching phase (seconds) */
     double m_approachPhaseDuration; /**< Duration of the approaching phase (seconds) */
+
+    bool m_isFirstDataArrived{false};
+    double m_dataArrivedTimeout{1};
+    double m_timestampLastDataArrived;
+
+    void enableApproachingIfNecessary();
 
     /**
      * Convert a yarp vector containing position + rpy into an iDynTree homogeneous transform
@@ -180,6 +188,11 @@ public:
      * Get the velocity of the retargeting joints
      */
     const iDynTree::VectorDynSize& jointVelocities() const;
+
+    /**
+     * Get the position of the retargeting joints unfiltered, as they come from the HDE
+     */
+    const iDynTree::VectorDynSize& rawJointPositions() const;
 
     /**
      * Get the CoM height

@@ -1,18 +1,13 @@
-/**
- * @file TrajectoryGenerator.cpp
- * @authors Giulio Romualdi <giulio.romualdi@iit.it>
- * @copyright 2018 iCub Facility - Istituto Italiano di Tecnologia
- *            Released under the terms of the LGPLv2.1 or later, see LGPL.TXT
- * @date 2018
- */
+// SPDX-FileCopyrightText: Fondazione Istituto Italiano di Tecnologia (IIT)
+// SPDX-License-Identifier: BSD-3-Clause
 
 // YARP
 #include <yarp/os/LogStream.h>
 #include <yarp/os/Value.h>
 
 // iDynTree
-#include <iDynTree/Core/EigenHelpers.h>
-#include <iDynTree/yarp/YARPConfigurationsLoader.h>
+#include <iDynTree/EigenHelpers.h>
+#include <iDynTree/YARPConfigurationsLoader.h>
 
 #include <WalkingControllers/TrajectoryPlanner/TrajectoryGenerator.h>
 #include <WalkingControllers/YarpUtilities/Helper.h>
@@ -244,6 +239,7 @@ bool TrajectoryGenerator::configurePlanner(const yarp::os::Searchable& config)
         return false;
     }
 
+    m_unicyclePose = iDynTree::Transform::Identity();
 
     return ok;
 }
@@ -276,6 +272,15 @@ void TrajectoryGenerator::computeThread()
 
         bool shouldUpdateEllipsoid;
         FreeSpaceEllipse freeSpaceEllipse;
+
+        iDynTree::Vector2 measuredPosition;
+        double measuredAngle;
+        DCMInitialState initialState;
+        Eigen::Vector2d unicyclePositionFromStanceFoot, footPosition, unicyclePosition;
+        unicyclePositionFromStanceFoot(0) = 0.0;
+
+        Eigen::Matrix2d unicycleRotation;
+        double unicycleAngle;
 
         // wait until a new trajectory has to be evaluated.
         {
@@ -323,45 +328,40 @@ void TrajectoryGenerator::computeThread()
             {
                 yInfo() << "[TrajectoryGenerator_Thread] Setting ellipsoid: " << freeSpaceEllipse.printInfo();
             }
+
+            measuredPosition = correctLeft ? measuredPositionLeft : measuredPositionRight;
+            measuredAngle = correctLeft ? measuredAngleLeft : measuredAngleRight;
+
+            initialState.initialPosition = DCMBoundaryConditionAtMergePointPosition;
+            initialState.initialVelocity = DCMBoundaryConditionAtMergePointVelocity;
+
+            if (correctLeft)
+            {
+                unicyclePositionFromStanceFoot(1) = -nominalWidth/2;
+                unicycleAngle = measuredAngleLeft - leftYawDeltaInRad;
+                footPosition = iDynTree::toEigen(measuredPositionLeft);
+            }
+            else
+            {
+                unicyclePositionFromStanceFoot(1) = nominalWidth/2;
+                unicycleAngle = measuredAngleRight - rightYawDeltaInRad;
+                footPosition = iDynTree::toEigen(measuredPositionRight);
+            }
+
+            double s_theta = std::sin(unicycleAngle);
+            double c_theta = std::cos(unicycleAngle);
+
+            unicycleRotation(0,0) = c_theta;
+            unicycleRotation(0,1) = -s_theta;
+            unicycleRotation(1,0) = s_theta;
+            unicycleRotation(1,1) = c_theta;
+
+            unicyclePosition = unicycleRotation * unicyclePositionFromStanceFoot + footPosition;
+
+            iDynTree::Position unicyclePosition3D(unicyclePosition(0), unicyclePosition(1), 0.0);
+            iDynTree::Rotation unicycleRotation3D = iDynTree::Rotation::RotZ(unicycleAngle);
+            m_unicyclePose = iDynTree::Transform(unicycleRotation3D, unicyclePosition3D);
         }
-
-        iDynTree::Vector2 measuredPosition;
-        double measuredAngle;
-        measuredPosition = correctLeft ? measuredPositionLeft : measuredPositionRight;
-        measuredAngle = correctLeft ? measuredAngleLeft : measuredAngleRight;
-
-        DCMInitialState initialState;
-        initialState.initialPosition = DCMBoundaryConditionAtMergePointPosition;
-        initialState.initialVelocity = DCMBoundaryConditionAtMergePointVelocity;
-
-        Eigen::Vector2d unicyclePositionFromStanceFoot, footPosition, unicyclePosition;
-        unicyclePositionFromStanceFoot(0) = 0.0;
-
-        Eigen::Matrix2d unicycleRotation;
-        double unicycleAngle;
-
-        if (correctLeft)
-        {
-            unicyclePositionFromStanceFoot(1) = -nominalWidth/2;
-            unicycleAngle = measuredAngleLeft - leftYawDeltaInRad;
-            footPosition = iDynTree::toEigen(measuredPositionLeft);
-        }
-        else
-        {
-            unicyclePositionFromStanceFoot(1) = nominalWidth/2;
-            unicycleAngle = measuredAngleRight - rightYawDeltaInRad;
-            footPosition = iDynTree::toEigen(measuredPositionRight);
-        }
-
-        double s_theta = std::sin(unicycleAngle);
-        double c_theta = std::cos(unicycleAngle);
-
-        unicycleRotation(0,0) = c_theta;
-        unicycleRotation(0,1) = -s_theta;
-        unicycleRotation(1,0) = s_theta;
-        unicycleRotation(1,1) = c_theta;
-
-        unicyclePosition = unicycleRotation * unicyclePositionFromStanceFoot + footPosition;
 
         if (m_unicycleController != UnicycleController::NAVIGATION)  //Manual mode
         {
@@ -384,7 +384,7 @@ void TrajectoryGenerator::computeThread()
                 break;
             }
 
-            unicyclePlanner->setDesiredDirectControl(m_desiredDirectControl(0), m_desiredDirectControl(1), m_desiredDirectControl(2));
+            unicyclePlanner->setDesiredDirectControl(desiredDirectControl(0), desiredDirectControl(1), desiredDirectControl(2));
         }
         else    //UnicycleController::NAVIGATION
         {
@@ -396,16 +396,8 @@ void TrajectoryGenerator::computeThread()
             m_3Dpath.at(0) = zeroPos;   //overwrite first pose
             //Transform path in "odom" frame -> it is the initial starting robot frame
             //Use transforms
-            iDynTree::Position postion2D;
-            postion2D(0) = unicyclePosition(0);
-            postion2D(1) = unicyclePosition(1);
-            postion2D(2) = 0.0;
-            //3d Rot around Z (theta)
-            iDynTree::Rotation unicycleRot (c_theta,-s_theta, 0.0,
-                                            s_theta, c_theta, 0.0,
-                                            0.0, 0.0, 1);
-            //Compose TF
-            iDynTree::Transform TF(unicycleRot, postion2D);
+            const iDynTree::Transform TF(iDynTree::Rotation::RotZ(unicycleAngle),
+                                         iDynTree::Position(unicyclePosition(0), unicyclePosition(1), 0.0));
             std::vector<UnicycleState> transformed3DPath;
             for (size_t i = 1; i < m_3Dpath.size(); ++i)    //the first pose is (0, 0, 0) should not be transformed
             {
@@ -423,11 +415,12 @@ void TrajectoryGenerator::computeThread()
                 transformed3DPath.push_back(transformedPose);
             }
             
-            if (! m_trajectoryGenerator.setNavigationPath(transformed3DPath))
+            if (! m_trajectoryGenerator.unicyclePlanner()->setNavigationPath(transformed3DPath))
             {
                 yErrorThrottle(1.0) << "[TrajectoryGenerator_Thread] Unable to set the navigation path to the planner.";
             }
         }
+
         if (!m_dcmGenerator->setDCMInitialState(initialState)) {
             // something goes wrong
             std::lock_guard<std::mutex> guard(m_mutex);
@@ -519,7 +512,7 @@ bool TrajectoryGenerator::generateFirstTrajectories(const iDynTree::Position& in
             tmp_pose.angle = .0;            //theta
             m_3Dpath.push_back(tmp_pose);
         }
-        if (! m_trajectoryGenerator.setNavigationPath(m_3Dpath))
+        if (! m_trajectoryGenerator.unicyclePlanner()->setNavigationPath(m_3Dpath))
         {
             yErrorThrottle(1.0) << "[generateFirstTrajectories] Unable to set the navigation path to the planner.";
             return false;
@@ -652,7 +645,7 @@ bool TrajectoryGenerator::generateFirstTrajectories(const iDynTree::Transform &l
             //tmp_pose.push_back(tmp_pose);
             m_3Dpath.push_back(tmp_pose);
         }
-        if (! m_trajectoryGenerator.setNavigationPath(m_3Dpath))
+        if (! m_trajectoryGenerator.unicyclePlanner()->setNavigationPath(m_3Dpath))
         {
             yErrorThrottle(1.0) << "[generateFirstTrajectories] Unable to set the navigation path to the planner.";
             return false;
@@ -1102,4 +1095,9 @@ bool TrajectoryGenerator::getUnicycleState(const std::string& stanceFoot, iDynTr
     referenceUnicyclePose(2) = unicycleAngleOdom;
     
     return true;
+}
+
+const iDynTree::Transform& WalkingControllers::TrajectoryGenerator::getUnicyclePose() const
+{
+    return m_unicyclePose;
 }

@@ -14,7 +14,6 @@ add_walking_controllers_application(
                  WalkingControllers::iDynTreeUtilities
                  WalkingControllers::NavigationHelper 
                  WalkingControllers::StdUtilities
-                 WalkingControllers::TimeProfiler
                  WalkingControllers::RobotInterface
                  WalkingControllers::KinDynWrapper
                  WalkingControllers::TrajectoryPlanner
@@ -25,6 +24,7 @@ add_walking_controllers_application(
                  BipedalLocomotion::ParametersHandlerYarpImplementation
                  BipedalLocomotion::Contacts
                  BipedalLocomotion::ManifConversions
+                 BipedalLocomotion::System
                  ctrlLib
   SUBDIRECTORIES app)
 

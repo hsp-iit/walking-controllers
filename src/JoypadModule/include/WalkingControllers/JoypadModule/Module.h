@@ -1,10 +1,5 @@
-/**
- * @file JoypadModule.hpp
- * @authors Giulio Romualdi <giulio.romualdi@iit.it>
- * @copyright 2018 iCub Facility - Istituto Italiano di Tecnologia
- *            Released under the terms of the LGPLv2.1 or later, see LGPL.TXT
- * @date 2018
- */
+// SPDX-FileCopyrightText: Fondazione Istituto Italiano di Tecnologia (IIT)
+// SPDX-License-Identifier: BSD-3-Clause
 
 #ifndef WALKING_JOYPAD_MODULE_HPP
 #define WALKING_JOYPAD_MODULE_HPP
@@ -35,6 +30,19 @@ namespace WalkingControllers
         double m_scaleX; /**< Scale of the joypad x-axis. */
         double m_scaleY; /**< Scale of the joypad y-axis. */
 
+        bool m_connectPortsSeparately; /**< Flag to separate the connection of ports */
+
+        int m_forwardAxis; /**< Axis index to go forward/backward. */
+        int m_rotationAxis; /**< Axis index to rotate in place. */
+        int m_sideAxis; /**< Axis index to move sideways. */
+        int m_prepareButton; /**< Button index to prepare the robot. */
+        int m_startButton; /**< Button to start the robot. */
+        int m_pauseButton; /**< Button to pause the robot. */
+        int m_stopButton; /**< Button to stop the robot. */
+        int m_connectGoalButton; /**< Button to connect the goal port. */
+        int m_connectRpcButton; /**< Button to connect the RPC port. */
+        int m_disconnectButton; /**< Button to disconnect the ports. */
+
         yarp::os::RpcClient m_rpcClientPort; /**< RPC port. */
         std::string m_rpcServerPortName; /**< Name of the walking-module RPC port. */
         std::string m_rpcClientPortName; /**< Name of the joypad-module RPC port */
@@ -43,12 +51,16 @@ namespace WalkingControllers
         std::string m_robotGoalOutputPortName; /**< Name of the robotGoal port (opened by the joypad module) */
         std::string m_robotGoalInputPortName; /**< Name of the robotGoal port (opened by the walking module) */
 
+        std::string m_joypadType; /**< Type of the joypad. pedals, gamepad, etc. */
+
         /**
          * Standard deadzone function.
          * @param input input of the deadzone
          * @return 0 if the abs(input) < abs(deadzone) otherwise return the input scaled.
          */
         double deadzone(const double &input);
+
+        void sendGoal(const double linearVelocity, const double lateralVelocity, const double angularVelocity);
 
     public:
 
