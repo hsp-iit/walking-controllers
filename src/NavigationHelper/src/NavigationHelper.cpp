@@ -157,7 +157,7 @@ void NavigationHelper::computeNavigationTrigger()
     {
         myClock.open("/clock", "/navigationTriggerClock");
     }
-    bool enteredDoubleSupport = false, exitDoubleSupport = true;
+    bool exitDoubleSupport = true;
     while (m_runThreads)
     {
         {
@@ -168,7 +168,6 @@ void NavigationHelper::computeNavigationTrigger()
                 {
                     if (exitDoubleSupport)
                     {
-                        enteredDoubleSupport = true;
                         exitDoubleSupport = false;
                     }
                 }

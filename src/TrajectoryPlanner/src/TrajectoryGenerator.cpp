@@ -1027,9 +1027,7 @@ bool TrajectoryGenerator::getFootprints(std::vector<Pose>& leftFootprints, std::
 bool TrajectoryGenerator::getUnicycleState(const std::string& stanceFoot, iDynTree::Vector3& virtualUnicyclePose, iDynTree::Vector3& referenceUnicyclePose)
 {
     double nominalWidth;
-    bool correctLeft;
     iDynTree::Vector2 measuredPositionLeft, measuredPositionRight;
-    iDynTree::Vector3 desiredDirectControl;
     double measuredAngleLeft, measuredAngleRight;
     double leftYawDeltaInRad, rightYawDeltaInRad;
     // left foot
@@ -1042,31 +1040,22 @@ bool TrajectoryGenerator::getUnicycleState(const std::string& stanceFoot, iDynTr
     measuredPositionRight(1) = m_measuredTransformRight.getPosition()(1);
     measuredAngleRight = m_measuredTransformRight.getRotation().asRPY()(2);
     rightYawDeltaInRad = m_rightYawDeltaInRad;
-    correctLeft = m_correctLeft;
-    m_newFreeSpaceEllipse = false;
     nominalWidth = m_nominalWidth;
-
-    iDynTree::Vector2 measuredPosition;
-    double measuredAngle;
-    measuredPosition = correctLeft ? measuredPositionLeft : measuredPositionRight;
-    measuredAngle = correctLeft ? measuredAngleLeft : measuredAngleRight;
 
     Eigen::Vector2d unicyclePositionFromStanceFoot, footPosition, unicyclePosition, unicycleOdom;
     unicyclePositionFromStanceFoot(0) = 0.0;
     Eigen::Matrix2d unicycleRotation; //rotation world -> unicycle
-    double unicycleAngle, unicycleAngleOdom;
+    double unicycleAngleOdom;
 
     if (stanceFoot == "left")
     {
         unicyclePositionFromStanceFoot(1) = -nominalWidth/2;
-        unicycleAngle = measuredAngleLeft;  //- leftYawDeltaInRad
         unicycleAngleOdom = measuredAngleLeft - leftYawDeltaInRad;
         footPosition = iDynTree::toEigen(measuredPositionLeft);
     }
     else if (stanceFoot == "right")
     {
         unicyclePositionFromStanceFoot(1) = nominalWidth/2;
-        unicycleAngle = measuredAngleRight;    //- rightYawDeltaInRad
         unicycleAngleOdom = measuredAngleRight - rightYawDeltaInRad;
         footPosition = iDynTree::toEigen(measuredPositionRight);
     }
