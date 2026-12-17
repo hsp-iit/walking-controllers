@@ -1090,3 +1090,8 @@ const iDynTree::Transform& WalkingControllers::TrajectoryGenerator::getUnicycleP
 {
     return m_unicyclePose;
 }
+
+UnicycleController WalkingControllers::TrajectoryGenerator::getUnicycleController() const
+{
+    return m_unicycleController;
+}

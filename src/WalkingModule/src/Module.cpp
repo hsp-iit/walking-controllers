@@ -240,6 +240,16 @@ bool WalkingModule::configure(yarp::os::ResourceFinder &rf)
         return false;
     }
 
+    // Stopping the robot when the goal is not updated only makes sense for velocity-like inputs
+    // (e.g. a joypad). In navigation mode the planner keeps following the last received path,
+    // and a zero input would be read as a path with a single pose.
+    m_stopOnGoalTimeout = m_maxTimeToWaitForGoal > 0.0
+        && m_trajectoryGenerator->getUnicycleController() != UnicycleController::NAVIGATION;
+    if (!m_stopOnGoalTimeout)
+    {
+        yInfo() << "[configure] The robot will not be stopped if the goal is not updated.";
+    }
+
     // initialize the Free space ellipse manager
     m_freeSpaceEllipseManager = std::make_unique<FreeSpaceEllipseManager>();
     ellipseMangerOptions.append(generalOptions);
@@ -742,7 +752,7 @@ bool WalkingModule::updateModule()
             }
             m_lastSetGoalTime = m_time;
         }
-        else if (!m_firstRun && ((m_time - m_lastSetGoalTime) > m_maxTimeToWaitForGoal))
+        else if (m_stopOnGoalTimeout && !m_firstRun && ((m_time - m_lastSetGoalTime) > m_maxTimeToWaitForGoal))
         {
             yarp::sig::Vector dummy(3, 0.0);
             if (!setPlannerInput(dummy))

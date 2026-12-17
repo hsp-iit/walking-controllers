@@ -302,6 +302,12 @@ namespace WalkingControllers
          * @return the unicycle pose
          */
         const iDynTree::Transform& getUnicyclePose() const;
+
+        /**
+         * Get the unicycle controller selected in the configuration (controlType).
+         * @return the unicycle controller
+         */
+        UnicycleController getUnicycleController() const;
     };
 };
 

@@ -68,6 +68,7 @@ namespace WalkingControllers
         double m_time; /**< Current time. */
         double m_lastSetGoalTime; /**< Time of the last set goal. */
         double m_maxTimeToWaitForGoal; /**< Maximum time to wait for a goal. */
+        bool m_stopOnGoalTimeout{false}; /**< True if a zero input is set when no goal is received for m_maxTimeToWaitForGoal. */
         std::string m_robot; /**< Robot name. */
 
         bool m_useMPC; /**< True if the MPC controller is used. */
